@@ -123,7 +123,8 @@ const go=v=>{view=v;render();scrollTo(0,0)};
 const twice=(label,fn)=>{const b=h('button',{class:'plain',type:'button',onclick:()=>{if(b.dataset.s)return fn();b.dataset.s=1;b.className='red';b.textContent='Wirklich löschen?';setTimeout(()=>{if(b.isConnected){delete b.dataset.s;b.className='plain';b.textContent=label}},4000)}},label);return b};
 const head=(t,back,...x)=>h('div',{class:'top'},h('button',{class:'plain back',onclick:back,'aria-label':'Zurück'},'‹ Zurück'),h('div'),...x);
 let target={};const origin=()=>target.deck&&base.has(target.deck)?{n:'chap',l:target.l,id:target.deck}:target.l&&langs().includes(target.l)?{n:'lang',l:target.l}:{n:'home'};
-const pick=(l='',deck='')=>{target={l,deck};if(OFF)return go({n:'xfer',back:origin()});if(!sample)return toast('Das Scannen braucht Claude. Öffne die App angemeldet über claude.ai oder die Claude-App.');if(!imgs)return toast('Fotos können in dieser Ansicht nicht gelesen werden. Öffne die App direkt in der Claude-App oder im Browser.');$('photo').click()};
+let asking=false;const prepScan=async()=>{if(asking||!window.claude?.use)return;asking=true;try{sample=await claude.use('sample');imgs=sample&&(await sample.limits().catch(()=>null))?.images||null}catch{}asking=false};
+const pick=(l='',deck='')=>{target={l,deck};if(OFF)return go({n:'xfer',back:origin()});if(asking)return toast('Einen Moment, das Scannen wird noch vorbereitet. Tippe gleich noch einmal.');if(!sample)return toast('Das Scannen braucht Claude. Öffne die App angemeldet über claude.ai oder die Claude-App.');if(!imgs){prepScan();return toast('Fotos können in dieser Ansicht nicht gelesen werden. Öffne die App direkt in der Claude-App oder im Browser.')}$('photo').click()};
 
 const stats=cs=>{const n=[0,0,0,0];cs.forEach(c=>n[c.g||0]++);return[
   h('div',{class:'bar','aria-hidden':'true'},[1,2,3,0].filter(g=>n[g]).map(g=>h('i',{class:'n'+g,style:`width:${100*n[g]/(cs.length||1)}%;background:${COL[g]}`}))),
@@ -153,7 +154,7 @@ home(){
   if(!ls.length)return[h('h1',null,'Karteikasten'),hint(),h('div',{class:'empty'},svg()),h('h2',null,OFF?'Hol deine Vokabeln in die Offline-App':'Fotografiere deine erste Vokabelliste'),
     h('p',{class:'soft'},OFF?'Kopiere sie in deiner Vokabel-App in Claude und füge sie hier ein. Danach lernst du ohne Internet.':'Eine Buchseite oder dein Heft reicht. Die Wörter werden gelesen, du prüfst sie kurz, und dann fragt dich der Kasten ab.'),
     h('button',{class:'sun big',onclick:()=>pick()},SCAN),h('button',{class:'big',onclick:()=>go({n:'deck'})},'Sprache selbst anlegen'),!OFF&&h('button',{class:'plain',onclick:()=>go({n:'xfer'})},'Sicherung einfügen')];
-  return[h('h1',null,'Meine Sprachen'),hint(),
+  return[h('h1',null,'Meine Sprachen'),hint(),!OFF&&h('button',{class:'sun big',onclick:()=>pick()},SCAN),
     ...ls.map(l=>{const cs=all(l),d=dueOf(l).length,k=chaps(l).length;return h('section',{class:'card'},h('button',{class:'open',onclick:()=>go({n:'lang',l})},h('h2',{class:'mid'},l,h('span',null,pc(cs)+' %')),
       h('span',{class:'mut'},`${k} Kapitel, ${cs.length} ${cs.length===1?'Karte':'Karten'}, ${d?d+' heute dran':'heute nichts mehr dran'}`),...stats(cs)),
       h('button',{class:'sun',onclick:()=>go({n:'lang',l})},'Öffnen'))}),
@@ -192,7 +193,7 @@ xfer(){const ls=langs(),box=h('textarea',{id:'xt',rows:4,'aria-label':'Kopierte 
   const out=h('textarea',{id:'xo',rows:4,readonly:true,hidden:true,'aria-label':'Kopiertext'}),copy=async l=>{const t=exp(l);try{await navigator.clipboard.writeText(t);toast(OFF?'Sicherung kopiert. Füge sie zum Beispiel in eine Notiz ein.':'Kopiert. Öffne jetzt die Offline-App und füge die Vokabeln dort ein.',7000)}catch{out.hidden=false;out.value=t;out.focus();out.select();toast('Bitte den markierten Text selbst kopieren.')}};
   const give=h('section',{class:'card'},h('h2',null,OFF?'Sicherung':'Für die Offline-App kopieren'),h('p',{class:'mut'},OFF?'Deine Vokabeln liegen nur auf diesem iPhone. Sichere sie ab und zu, falls das iPhone sie einmal löscht.':'Kopiert alle Kapitel mit Lernstand. Hier bleibt alles, wie es ist.'),
     ls.length?h('button',{class:'sun',onclick:()=>copy()},OFF?'Alles kopieren':'Alle Sprachen kopieren'):h('p',null,'Noch keine Vokabeln vorhanden.'),!OFF&&ls.length>1&&ls.map(l=>h('button',{onclick:()=>copy(l)},'Nur '+l)),OFF&&ls.length>0&&h('button',{onclick:save},'Als Datei sichern'),out);
-  const get=h('section',{class:'card'},h('h2',null,OFF?'Vokabeln einfügen':'Sicherung einfügen'),h('p',{class:'mut'},OFF?'Tippe in deiner Vokabel-App in Claude auf „Kopieren und sichern“ und dann hier auf „Einfügen“. Dein Lernstand hier geht dabei nicht verloren.':'Vorhandene Karten bleiben erhalten, fehlende kommen dazu.'),
+  const get=h('section',{class:'card'},h('h2',null,OFF?'Vokabeln einfügen':'Sicherung einfügen'),h('p',{class:'mut'},OFF?'Fotos scannst du in deiner Vokabel-App in Claude, das geht hier nicht. Tippe dort auf „Kopieren und sichern“ und dann hier auf „Einfügen“. Dein Lernstand hier geht dabei nicht verloren.':'Vorhandene Karten bleiben erhalten, fehlende kommen dazu.'),
     OFF&&h('button',{class:'sun',onclick:async()=>{let t;try{t=await navigator.clipboard.readText()}catch{return toast('Halte den Finger auf das Textfeld und tippe auf „Einsetzen“.')}take(t)}},'Einfügen'),box,h('button',{onclick:()=>take(box.value)},'Aus dem Textfeld übernehmen'),
     OFF&&h('label',{class:'file'},'Sicherungsdatei wählen',h('input',{type:'file',id:'xf',accept:'.json,.txt,application/json,text/plain',onchange:async e=>{const f=e.target.files[0];if(f)take(await f.text())}})));
   return[head('',()=>go(b)),h('h1',null,OFF?'Einfügen und sichern':'Kopieren und sichern'),...(OFF?[get,give]:[give,get])]},
@@ -272,7 +273,7 @@ Erste Zeile: {"sprache":"deutscher Name der Fremdsprache","code":"Sprachcode, z.
 Danach je Vokabel: {"f":"Fremdsprache","d":"Deutsch","n":"Notiz","e":false}
 f: Wort mit Artikel, Akzenten und Original-Schrift, genau wie gedruckt. d: deutsche Bedeutung, mehrere mit Komma. n: kurze Zusatzangabe aus dem Foto (Formen, Lautschrift, Beispielsatz), sonst "". e: true nur, wenn im Foto keine deutsche Übersetzung steht und du sie ergänzt hast.
 Ist keine Vokabel lesbar, gib nur die erste Zeile aus.`;
-const ERR={rate_limited:'Gerade sind zu viele Anfragen oder dein Claude-Limit ist erreicht. Versuch es später noch einmal.',not_granted:'Ohne deine Erlaubnis für Claude kann das Foto nicht gelesen werden. Lade die App neu, um wieder gefragt zu werden.',sampling_disabled:'Claude ist für dieses Konto nicht verfügbar.',session_expired:'Bitte melde dich neu bei Claude an.',image_rejected:'Dieses Bild kann nicht gelesen werden. Nimm ein anderes Foto.',refused:'Dieses Foto konnte nicht ausgewertet werden.'};
+const ERR={rate_limited:'Gerade sind zu viele Anfragen oder dein Claude-Limit ist erreicht. Versuch es später noch einmal.',not_granted:'Ohne deine Erlaubnis für Claude kann das Foto nicht gelesen werden. Lade die App neu, um wieder gefragt zu werden.',sampling_disabled:'Claude ist für dieses Konto nicht verfügbar.',session_expired:'Bitte melde dich neu bei Claude an.',image_rejected:'Dieses Bild kann nicht gelesen werden. Nimm ein anderes Foto.',images_unavailable:'Fotos können in dieser Ansicht nicht gelesen werden. Öffne die App direkt in der Claude-App oder im Browser.',refused:'Dieses Foto konnte nicht ausgewertet werden.'};
 const parse=t=>{const o={rows:[]};for(const l of t.split('\n')){const s=l.trim().replace(/,$/,'');if(s[0]!=='{')continue;let j;try{j=JSON.parse(s)}catch{continue}
   if(j.sprache!=null&&!o.lang){o.lang=str(j.sprache,40);o.code=str(j.code,12);o.name=str(j.titel,80)}else if(str(j.f)&&str(j.d))o.rows.push({f:str(j.f),b:str(j.d),n:str(j.n),add:j.e===true})}return o};
 $('photo').addEventListener('change',async ev=>{const fs=[...ev.target.files];ev.target.value='';if(!fs.length)return;
@@ -281,7 +282,7 @@ $('photo').addEventListener('change',async ev=>{const fs=[...ev.target.files];ev
     try{let im;try{im=await prep(f)}catch{throw{code:'image_rejected'}}
       const r=await sample(PROMPT(im.length,target.l),{images:im,signal:s.ctl.signal,cache:false,onText:({text:t})=>{const o=parse(t),n=D.rows.length+o.rows.length;if(n&&$('cnt')){$('cnt').textContent=n+(n===1?' Vokabel':' Vokabeln')+' gefunden';$('lastw').textContent=o.rows.at(-1)?.f||''}}});
       text=r.text;cutoff||=r.truncated}
-    catch(e){if(e?.code==='cancelled')return go(origin());text=e?.text||'';err=ERR[e?.code]||'Beim Lesen ist die Verbindung abgebrochen. Versuch es noch einmal.'}
+    catch(e){if(e?.code==='cancelled')return go(origin());text=e?.text||'';err=ERR[e?.code]||'Das Lesen hat nicht geklappt. Versuch es noch einmal. (Fehler: '+str(e?.code||'unbekannt',40)+')'}
     const o=parse(text);D.lang||=o.lang||'';D.code||=o.code||'';D.name||=o.name||'';
     for(const r of o.rows){const k=(r.f+'|'+r.b).toLowerCase();if(!seen.has(k)){seen.add(k);D.rows.push(r)}}
     if(err)break}
@@ -309,7 +310,7 @@ const boot=async d=>{
   const c=window.claude,no=OFF?'Der Speicher auf diesem Gerät ist nicht verfügbar. Schließe die App und öffne sie neu.':'Deine Karten sind hier nicht erreichbar. Öffne die App angemeldet über claude.ai oder die Claude-App.';
   if(!c?.use){state=no;return render()}
   const slow=setTimeout(()=>{if(state!=='ok'){state='Deine Karten sind noch nicht erreichbar. Prüfe die Verbindung, es wird weiter versucht …';render()}},10000);
-  c.use('sample').then(async s=>{sample=s;imgs=s&&(await s.limits().catch(()=>null))?.images||null}).catch(()=>{});
+  prepScan();
   c.use('tts').then(t=>{tts=t}).catch(()=>{});
   const[db,user]=await Promise.all([c.use('db'),c.use('user')]).catch(()=>[]),id=await user?.id();
   if(!db||!id){clearTimeout(slow);state=no;return render()}
