@@ -1,5 +1,7 @@
 // Ersetzt die Claude-Dienste: Karten liegen in IndexedDB auf dem Gerät, Vorlesen übernimmt die Stimme des iPhones.
 window.VK_OFFLINE = true;
+// Dort wird gescannt. Die Seite ist privat und öffnet sich nur mit dem Claude-Konto der Besitzerin oder des Besitzers.
+window.VK_SCAN = 'https://claude.ai/artifact/WVV5TrgqzzAdQLtnMzrwg2';
 {
   const open = new Promise((ok, no) => {
     const r = indexedDB.open('vokabeln', 1);
